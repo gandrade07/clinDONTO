@@ -1,104 +1,152 @@
-esp = ['ortodontia', 'implantodontia', 'endodontia', 'clinica geral',
-       'dentistica', 'odontopediatria', 'protese dentaria',
-       'estomatologia', 'harmonizacao orofacial', 'bucomaxilo']
+# gestao de dentistas (CRUD): cadastrar, listar, buscar, atualizar e remover
+import dados
+import cores
+import agenda
 
-def cadastrar_odonto(odonto):
-        while True:
-            cpf = input('Digite seu CPF (11 numeros): ')
-            if len(cpf) != 11:
-                print('CPF incorreto!')
-            else:
-                break
-        nome = input('Digite seu nome: ').lower()
-        user = input('Digite seu nome de usuario: ').lower()
-        senha = input('Crie uma senha de 6 caracteres: ')
-        while len(senha) != 6:
-            print('A senha deve ter 6 caracteres!')
-            senha = input('Crie uma senha: ')
-        while True:
-            num_id = input('Digite seu numero de identificaçao: ')
-            if len(num_id) != 4:
-                print('O numero de identificaçao esta incorreto!')
-            else:
-                break
-        while True:
-            cro = input('CRO: ')
-            if len(cro) != 4 and len(cro) != 5:
-                print('O numero de CRO esta incorreto!')
-            else:
-                break
-        print('\nEspecialidades: ')
-        for i in range(len(esp)):
-            print(i+1, '-', esp[i])
-        escolha= input('Qual a sua especialidade: ')
-        if escolha and int(escolha) >= 1 and int(escolha) <= len(esp):
-            especialidade= esp[int(escolha) - 1]
-        telefone = input('Digite seu telefone: ')
-        odonto[cpf] = [nome, user, senha, num_id, cro, telefone, escolha]
-        print('O acesso do(a) odontologo(a) foi cadastrado com sucesso!')
 
-def login_odonto(odonto):
-    tentativas = 0
+def escolher_especialidade():
+    # mostra as especialidades e devolve a escolhida, ou None se for invalida
+    print('Especialidades:')
+    for i in range(len(dados.esp)):
+        print(i + 1, '-', dados.esp[i])
+    escolha = input('Escolha a especialidade: ')
+    if not escolha.isdigit() or int(escolha) < 1 or int(escolha) > len(dados.esp):
+        cores.erro('Especialidade invalida!')
+        return None
+    return dados.esp[int(escolha) - 1]
 
-    while tentativas < 3:
-        identificador = input('CPF ou usuario: ').lower()
-        pos = -1
 
-        for i in odonto:
-            if i == identificador or odonto[i][2] == identificador:
-                pos = i
-                break
+def mostrar_dentista(id_dentista):
+    d = dados.dentistas[id_dentista]
+    print('ID', id_dentista, '| Dr(a).', d['nome'], '| CRO', d['cro'], '|', d['especialidade'])
 
-        if pos == -1:
-            tentativas += 1
-            print('Dados incorretos! Tentativas restantes:', 3 - tentativas)
-            continue
 
-        senha = input('Senha: ')
+def listar_dentistas():
+    if len(dados.dentistas) == 0:
+        cores.aviso('Nenhum dentista cadastrado.')
+    for id_dentista in dados.dentistas:
+        mostrar_dentista(id_dentista)
 
-        if odonto[pos][4] == senha:
-            print('Login realizado com sucesso!')
-            return pos
+
+def novo_id():
+    # pega o maior ID que existe e soma 1, assim nunca repete
+    maior = 0
+    for id_dentista in dados.dentistas:
+        if int(id_dentista) > maior:
+            maior = int(id_dentista)
+    return str(maior + 1)
+
+
+def ler_cro():
+    cro = input('CRO (4 ou 5 numeros): ')
+    while not cro.isdigit() or len(cro) < 4 or len(cro) > 5:
+        cores.erro('CRO invalido!')
+        cro = input('CRO (4 ou 5 numeros): ')
+    return cro
+
+
+def cadastrar_dentista():
+    nome = input('Nome do dentista: ')
+    cro = ler_cro()
+
+    for id_dentista in dados.dentistas:
+        if dados.dentistas[id_dentista]['cro'] == cro:
+            cores.erro('Ja existe dentista com esse CRO!')
+            return
+
+    especialidade = escolher_especialidade()
+    if especialidade == None:
+        return
+
+    id_dentista = novo_id()
+    dados.dentistas[id_dentista] = {'nome': nome, 'cro': cro, 'especialidade': especialidade}
+    cores.sucesso('Dentista cadastrado com o ID ' + id_dentista)
+
+
+def buscar_dentista():
+    termo = input('Digite o ID, nome ou especialidade: ').lower()
+    achou = False
+    for id_dentista in dados.dentistas:
+        d = dados.dentistas[id_dentista]
+        if termo == id_dentista or termo in d['nome'].lower() or termo in d['especialidade']:
+            mostrar_dentista(id_dentista)
+            achou = True
+    if not achou:
+        cores.aviso('Nenhum dentista encontrado.')
+
+
+def atualizar_dentista():
+    id_dentista = input('ID do dentista: ')
+    if id_dentista not in dados.dentistas:
+        cores.erro('Dentista nao encontrado!')
+        return
+
+    mostrar_dentista(id_dentista)
+    print('1 - Nome')
+    print('2 - CRO')
+    print('3 - Especialidade')
+    op = input('O que deseja atualizar: ')
+
+    if op == '1':
+        dados.dentistas[id_dentista]['nome'] = input('Novo nome: ')
+    elif op == '2':
+        dados.dentistas[id_dentista]['cro'] = ler_cro()
+    elif op == '3':
+        especialidade = escolher_especialidade()
+        if especialidade == None:
+            return
+        dados.dentistas[id_dentista]['especialidade'] = especialidade
+    else:
+        cores.erro('Opcao invalida!')
+        return
+    cores.sucesso('Dentista atualizado!')
+
+
+def remover_dentista():
+    id_dentista = input('ID do dentista: ')
+    if id_dentista not in dados.dentistas:
+        cores.erro('Dentista nao encontrado!')
+        return
+
+    mostrar_dentista(id_dentista)
+    certeza = input('Isso cancela as consultas futuras dele. Tem certeza? (s/n): ').lower()
+    if certeza != 's':
+        cores.aviso('Remocao cancelada.')
+        return
+
+    canceladas = agenda.cancelar_do_dentista(id_dentista)
+
+    # tira o dentista das salas em que ele atendia
+    for sala in dados.salas:
+        if id_dentista in dados.salas[sala]:
+            dados.salas[sala].remove(id_dentista)
+
+    del dados.dentistas[id_dentista]
+    cores.sucesso('Dentista removido! Consultas canceladas: ' + str(canceladas))
+
+
+def menu_dentistas():
+    while True:
+        cores.titulo('GESTAO DE DENTISTAS')
+        print('1 - Cadastrar')
+        print('2 - Listar')
+        print('3 - Buscar')
+        print('4 - Atualizar')
+        print('5 - Remover')
+        print('0 - Voltar')
+        op = input('Escolha: ')
+
+        if op == '1':
+            cadastrar_dentista()
+        elif op == '2':
+            listar_dentistas()
+        elif op == '3':
+            buscar_dentista()
+        elif op == '4':
+            atualizar_dentista()
+        elif op == '5':
+            remover_dentista()
+        elif op == '0':
+            break
         else:
-            tentativas += 1
-            print('Dados incorretos! Tentativas restantes:', 3 - tentativas)
-
-        print('Limite de tentativas excedidas!')
-
-        recuperar = input('Deseja recuperar sua senha? \n1 - Sim \2 - Nao')
-
-        if recuperar == '1':
-            cpf_rec = input('Digite seu CPF: ')
-            while len(cpf_rec) != 11:
-                print('CPF inserido esta incorreto! Tente novamente!')
-                cpf_rec = input('Digite seu CPF: ')
-
-            telefone_rec = input('Digite seu telefone cadastrado: ')
-            while len(telefone_rec) != 11:
-                print('O telefone inserido esta incorreto! Tente novamente!')
-                telefone_rec = input('Digite seu telefone: ')
-
-            pos_rec = -1
-
-            for i in odonto:
-                if odonto[i][0] == cpf_rec and odonto[i][6] == telefone_rec:
-                    pos_rec = i
-                    break
-            if pos_rec == -1:
-                print('CPF ou telefone estao incorretos!')
-                return
-
-            novo_user = input('Digite seu novo nome de usuario: ')
-
-            nova_senha = input('Digite seu nova senha de usuario: ')
-            while len(nova_senha) != 6:
-                print('Nova senha deve ter 6 caracteres!')
-                nova_senha = input('Digite seu nova senha de usuario: ')
-
-            odonto[pos_rec][2] = novo_user
-            odonto[pos_rec][3] = nova_senha
-
-            print('Sua senha nova foi cadastrada com sucesso!')
-
-        else:
-            print('Login encerrado')
+            cores.erro('Opcao invalida!')
