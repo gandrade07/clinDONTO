@@ -10,12 +10,12 @@ while True:
 
     if op == '1':
         cpf = pc.entrar_paciente()
-        if cpf != None:
+        if cpf != '':
             pc.painel_paciente(cpf)
 
     elif op == '2':
         usuario = adm.login_adm()
-        if usuario != None:
+        if usuario != '':
             adm.painel_adm(usuario)
 
     elif op == '3':

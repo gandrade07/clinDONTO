@@ -3,6 +3,7 @@ import dados
 import cores
 import agenda
 import odonto
+import validacao
 
 
 def cadastrar_paciente(cpf):
@@ -10,7 +11,7 @@ def cadastrar_paciente(cpf):
     nome = input('Nome: ').lower()
 
     idade = input('Idade: ')
-    while not idade.isdigit():
+    while not validacao.so_numeros(idade):
         cores.erro('Digite a idade so com numeros!')
         idade = input('Idade: ')
 
@@ -29,13 +30,13 @@ def cadastrar_paciente(cpf):
 
 
 def entrar_paciente():
+    # devolve o CPF de quem entrou, ou '' se errar a senha 3 vezes
     cpf = input('Digite seu CPF: ')
-    while len(cpf) != 11 or not cpf.isdigit():
+    while len(cpf) != 11 or not validacao.so_numeros(cpf):
         cores.erro('O CPF deve ter 11 numeros!')
         cpf = input('Digite seu CPF: ')
 
     if cpf in dados.pacientes:
-        # 3 tentativas pra acertar a senha
         tentativas = 0
         while tentativas < 3:
             senha = input('Senha: ')
@@ -43,8 +44,9 @@ def entrar_paciente():
                 cores.sucesso('Entrou com sucesso!')
                 return cpf
             tentativas = tentativas + 1
-            cores.erro('Senha incorreta! Tentativas restantes: ' + str(3 - tentativas))
-        return None
+            cores.erro('Senha incorreta!')
+            print('Tentativas restantes:', 3 - tentativas)
+        return ''
     else:
         cadastrar_paciente(cpf)
         return cpf
@@ -59,14 +61,15 @@ def ver_corpo_clinico():
 
 def escolher_dentista(cpf):
     # o paciente escolhe a especialidade e depois o dentista
+    # devolve o ID do dentista, ou 0 se nao der certo
     especialidade = odonto.escolher_especialidade()
-    if especialidade == None:
-        return None
+    if especialidade == '':
+        return 0
 
     # regra: odontopediatria so atende criancas ate 12 anos
     if especialidade == 'odontopediatria' and int(dados.pacientes[cpf]['idade']) > 12:
         cores.erro('Odontopediatria atende somente pacientes ate 12 anos.')
-        return None
+        return 0
 
     disponiveis = []
     for id_dentista in dados.dentistas:
@@ -75,39 +78,42 @@ def escolher_dentista(cpf):
 
     if len(disponiveis) == 0:
         cores.aviso('Nao temos dentista dessa especialidade no momento.')
-        return None
+        return 0
 
     print('Dentistas disponiveis:')
     for id_dentista in disponiveis:
         print('ID', id_dentista, '- Dr(a).', dados.dentistas[id_dentista]['nome'])
 
-    id_escolhido = input('Digite o ID do dentista: ')
+    id_escolhido = odonto.ler_id_dentista()
+    if id_escolhido == 0:
+        return 0
     if id_escolhido not in disponiveis:
-        cores.erro('Dentista invalido!')
-        return None
+        cores.erro('Escolha um dentista da lista!')
+        return 0
     return id_escolhido
 
 
 def agendar_consulta(cpf):
     cores.titulo('AGENDAR CONSULTA')
     id_dentista = escolher_dentista(cpf)
-    if id_dentista == None:
+    if id_dentista == 0:
         return
 
-    data, hora = agenda.escolher_horario(id_dentista)
-    if data == None:
+    # 0 porque e uma consulta nova, nao tem nenhuma pra ignorar
+    data, hora = agenda.escolher_horario(id_dentista, 0)
+    if data == '':
         return
 
     consulta = agenda.marcar(cpf, id_dentista, data, hora)
-    cores.sucesso('Consulta marcada com Dr(a). ' + dados.dentistas[id_dentista]['nome'] +
-                  ' em ' + data + ' as ' + hora + ' (numero ' + str(consulta['id']) + ')')
+    cores.sucesso('Consulta marcada!')
+    print('Dr(a).', dados.dentistas[id_dentista]['nome'], '| dia', data, 'as', hora, '| numero:', consulta['id'])
 
 
 def consultas_futuras(cpf):
     # lista so as consultas marcadas, que ainda vao acontecer, desse paciente
     lista = []
     for c in dados.consultas:
-        if c['cpf'] == cpf and c['status'] == 'marcada' and agenda.eh_futura(c):
+        if c['cpf'] == cpf and c['status'] == 'marcada' and agenda.eh_futura(c['data'], c['hora']):
             lista.append(c)
     return lista
 
@@ -122,27 +128,26 @@ def minhas_consultas(cpf):
 
 
 def escolher_minha_consulta(cpf):
-    # mostra as consultas futuras do paciente e devolve a escolhida (ou None)
+    # mostra as consultas futuras do paciente e devolve a escolhida, ou {} se nao achar
     lista = consultas_futuras(cpf)
     if len(lista) == 0:
         cores.aviso('Voce nao tem consultas marcadas.')
-        return None
+        return {}
 
     for c in lista:
         agenda.mostrar(c)
 
-    numero = input('Digite o numero da consulta (o que vem depois do #): ')
-    for c in lista:
-        if str(c['id']) == numero:
-            return c
-    cores.erro('Consulta nao encontrada!')
-    return None
+    numero = input('Digite o numero da consulta: ')
+    consulta = agenda.buscar(numero, lista)
+    if consulta == {}:
+        cores.erro('Consulta nao encontrada!')
+    return consulta
 
 
 def cancelar_consulta(cpf):
     cores.titulo('CANCELAR CONSULTA')
     consulta = escolher_minha_consulta(cpf)
-    if consulta == None:
+    if consulta == {}:
         return
     certeza = input('Tem certeza que deseja cancelar? (s/n): ').lower()
     if certeza == 's':
@@ -155,18 +160,19 @@ def cancelar_consulta(cpf):
 def remarcar_consulta(cpf):
     cores.titulo('REMARCAR CONSULTA')
     consulta = escolher_minha_consulta(cpf)
-    if consulta == None:
+    if consulta == {}:
         return
 
-    # ignorar_id: o horario da propria consulta nao conta como ocupado
+    # passa o numero da propria consulta pra ela nao contar como horario ocupado
     data, hora = agenda.escolher_horario(consulta['dentista'], consulta['id'])
-    if data == None:
+    if data == '':
         cores.aviso('A consulta antiga continua marcada.')
         return
 
     consulta['data'] = data
     consulta['hora'] = hora
-    cores.sucesso('Consulta remarcada para ' + data + ' as ' + hora)
+    cores.sucesso('Consulta remarcada!')
+    print('Nova data:', data, 'as', hora)
 
 
 def historico(cpf):
@@ -174,9 +180,10 @@ def historico(cpf):
     cores.titulo('HISTORICO')
     achou = False
     for c in dados.consultas:
-        if c['cpf'] == cpf and (c['status'] == 'cancelada' or not agenda.eh_futura(c)):
-            agenda.mostrar(c)
-            achou = True
+        if c['cpf'] == cpf:
+            if c['status'] == 'cancelada' or not agenda.eh_futura(c['data'], c['hora']):
+                agenda.mostrar(c)
+                achou = True
     if not achou:
         cores.aviso('Seu historico esta vazio.')
 

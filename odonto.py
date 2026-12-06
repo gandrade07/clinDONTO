@@ -2,18 +2,28 @@
 import dados
 import cores
 import agenda
+import validacao
 
 
 def escolher_especialidade():
-    # mostra as especialidades e devolve a escolhida, ou None se for invalida
+    # mostra as especialidades e devolve a escolhida, ou '' se for invalida
     print('Especialidades:')
     for i in range(len(dados.esp)):
         print(i + 1, '-', dados.esp[i])
     escolha = input('Escolha a especialidade: ')
-    if not escolha.isdigit() or int(escolha) < 1 or int(escolha) > len(dados.esp):
+    if not validacao.opcao_valida(escolha, len(dados.esp)):
         cores.erro('Especialidade invalida!')
-        return None
+        return ''
     return dados.esp[int(escolha) - 1]
+
+
+def ler_id_dentista():
+    # pede o ID e devolve ele como numero, ou 0 se o dentista nao existir
+    texto = input('ID do dentista: ')
+    if validacao.so_numeros(texto) and int(texto) in dados.dentistas:
+        return int(texto)
+    cores.erro('Dentista nao encontrado!')
+    return 0
 
 
 def mostrar_dentista(id_dentista):
@@ -32,14 +42,14 @@ def novo_id():
     # pega o maior ID que existe e soma 1, assim nunca repete
     maior = 0
     for id_dentista in dados.dentistas:
-        if int(id_dentista) > maior:
-            maior = int(id_dentista)
-    return str(maior + 1)
+        if id_dentista > maior:
+            maior = id_dentista
+    return maior + 1
 
 
 def ler_cro():
     cro = input('CRO (4 ou 5 numeros): ')
-    while not cro.isdigit() or len(cro) < 4 or len(cro) > 5:
+    while not validacao.so_numeros(cro) or len(cro) < 4 or len(cro) > 5:
         cores.erro('CRO invalido!')
         cro = input('CRO (4 ou 5 numeros): ')
     return cro
@@ -55,12 +65,13 @@ def cadastrar_dentista():
             return
 
     especialidade = escolher_especialidade()
-    if especialidade == None:
+    if especialidade == '':
         return
 
     id_dentista = novo_id()
     dados.dentistas[id_dentista] = {'nome': nome, 'cro': cro, 'especialidade': especialidade}
-    cores.sucesso('Dentista cadastrado com o ID ' + id_dentista)
+    cores.sucesso('Dentista cadastrado!')
+    print('ID do dentista:', id_dentista)
 
 
 def buscar_dentista():
@@ -68,7 +79,8 @@ def buscar_dentista():
     achou = False
     for id_dentista in dados.dentistas:
         d = dados.dentistas[id_dentista]
-        if termo == id_dentista or termo in d['nome'].lower() or termo in d['especialidade']:
+        mesmo_id = validacao.so_numeros(termo) and int(termo) == id_dentista
+        if mesmo_id or termo in d['nome'].lower() or termo in d['especialidade']:
             mostrar_dentista(id_dentista)
             achou = True
     if not achou:
@@ -76,9 +88,8 @@ def buscar_dentista():
 
 
 def atualizar_dentista():
-    id_dentista = input('ID do dentista: ')
-    if id_dentista not in dados.dentistas:
-        cores.erro('Dentista nao encontrado!')
+    id_dentista = ler_id_dentista()
+    if id_dentista == 0:
         return
 
     mostrar_dentista(id_dentista)
@@ -93,7 +104,7 @@ def atualizar_dentista():
         dados.dentistas[id_dentista]['cro'] = ler_cro()
     elif op == '3':
         especialidade = escolher_especialidade()
-        if especialidade == None:
+        if especialidade == '':
             return
         dados.dentistas[id_dentista]['especialidade'] = especialidade
     else:
@@ -103,9 +114,8 @@ def atualizar_dentista():
 
 
 def remover_dentista():
-    id_dentista = input('ID do dentista: ')
-    if id_dentista not in dados.dentistas:
-        cores.erro('Dentista nao encontrado!')
+    id_dentista = ler_id_dentista()
+    if id_dentista == 0:
         return
 
     mostrar_dentista(id_dentista)
@@ -122,7 +132,8 @@ def remover_dentista():
             dados.salas[sala].remove(id_dentista)
 
     del dados.dentistas[id_dentista]
-    cores.sucesso('Dentista removido! Consultas canceladas: ' + str(canceladas))
+    cores.sucesso('Dentista removido!')
+    print('Consultas canceladas:', canceladas)
 
 
 def menu_dentistas():

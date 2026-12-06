@@ -1,14 +1,13 @@
 # modulo da secretaria / administracao
-import datetime
-
 import dados
 import cores
 import agenda
 import odonto
+import validacao
 
 
 def login_adm():
-    # 3 tentativas de usuario e senha
+    # devolve o usuario que entrou, ou '' se errar 3 vezes
     tentativas = 0
     while tentativas < 3:
         usuario = input('Usuario: ').lower()
@@ -17,8 +16,9 @@ def login_adm():
             cores.sucesso('Bem-vindo(a), ' + dados.secretarias[usuario]['nome'] + '!')
             return usuario
         tentativas = tentativas + 1
-        cores.erro('Usuario ou senha incorretos! Tentativas restantes: ' + str(3 - tentativas))
-    return None
+        cores.erro('Usuario ou senha incorretos!')
+        print('Tentativas restantes:', 3 - tentativas)
+    return ''
 
 
 # ---------- consultorios ----------
@@ -33,27 +33,28 @@ def cadastrar_sala():
 
 
 def escolher_sala():
+    # devolve o nome da sala, ou '' se nao achar
     if len(dados.salas) == 0:
         cores.aviso('Nenhuma sala cadastrada.')
-        return None
+        return ''
     for nome in dados.salas:
         print('-', nome)
     nome = input('Nome da sala: ')
     if nome not in dados.salas:
         cores.erro('Sala nao encontrada!')
-        return None
+        return ''
     return nome
 
 
 def vincular_dentista():
     sala = escolher_sala()
-    if sala == None:
+    if sala == '':
         return
     odonto.listar_dentistas()
-    id_dentista = input('ID do dentista: ')
-    if id_dentista not in dados.dentistas:
-        cores.erro('Dentista nao encontrado!')
-    elif id_dentista in dados.salas[sala]:
+    id_dentista = odonto.ler_id_dentista()
+    if id_dentista == 0:
+        return
+    if id_dentista in dados.salas[sala]:
         cores.aviso('Esse dentista ja atende nessa sala.')
     else:
         dados.salas[sala].append(id_dentista)
@@ -62,9 +63,11 @@ def vincular_dentista():
 
 def desvincular_dentista():
     sala = escolher_sala()
-    if sala == None:
+    if sala == '':
         return
-    id_dentista = input('ID do dentista: ')
+    id_dentista = odonto.ler_id_dentista()
+    if id_dentista == 0:
+        return
     if id_dentista in dados.salas[sala]:
         dados.salas[sala].remove(id_dentista)
         cores.sucesso('Dentista desvinculado!')
@@ -149,7 +152,7 @@ def atualizar_paciente():
         p['nome'] = input('Novo nome: ').lower()
     elif op == '2':
         idade = input('Nova idade: ')
-        if not idade.isdigit():
+        if not validacao.so_numeros(idade):
             cores.erro('Idade invalida!')
             return
         p['idade'] = idade
@@ -179,6 +182,17 @@ def adicionar_observacao():
     cores.sucesso('Observacao adicionada!')
 
 
+def pacientes_com_observacao():
+    # funcionalidade nova: lista so quem tem alergia ou observacao
+    achou = False
+    for cpf in dados.pacientes:
+        if dados.pacientes[cpf]['obs'] != '':
+            mostrar_paciente(cpf)
+            achou = True
+    if not achou:
+        cores.aviso('Nenhum paciente com observacao.')
+
+
 def remover_paciente():
     cpf = input('CPF do paciente: ')
     if cpf not in dados.pacientes:
@@ -199,7 +213,8 @@ def menu_pacientes():
         print('2 - Buscar por nome/CPF')
         print('3 - Atualizar dados')
         print('4 - Adicionar observacao/alergia')
-        print('5 - Remover paciente')
+        print('5 - Ver pacientes com observacao/alergia')
+        print('6 - Remover paciente')
         print('0 - Voltar')
         op = input('Escolha: ')
 
@@ -212,6 +227,8 @@ def menu_pacientes():
         elif op == '4':
             adicionar_observacao()
         elif op == '5':
+            pacientes_com_observacao()
+        elif op == '6':
             remover_paciente()
         elif op == '0':
             break
@@ -234,7 +251,9 @@ def ver_agenda_completa():
 
 def filtrar_por_dentista():
     odonto.listar_dentistas()
-    id_dentista = input('ID do dentista: ')
+    id_dentista = odonto.ler_id_dentista()
+    if id_dentista == 0:
+        return
     lista = []
     for c in dados.consultas:
         if c['dentista'] == id_dentista:
@@ -252,32 +271,22 @@ def filtrar_por_data():
 
 
 def cancelar_qualquer():
+    # so da pra cancelar consulta marcada que ainda vai acontecer
     lista = []
     for c in dados.consultas:
-        if c['status'] == 'marcada' and agenda.eh_futura(c):
+        if c['status'] == 'marcada' and agenda.eh_futura(c['data'], c['hora']):
             lista.append(c)
     mostrar_lista(lista)
     if len(lista) == 0:
         return
 
-    numero = input('Numero da consulta para cancelar (o que vem depois do #): ')
-    consulta = agenda.buscar(numero)
-    if consulta == None or consulta not in lista:
+    numero = input('Numero da consulta para cancelar: ')
+    consulta = agenda.buscar(numero, lista)
+    if consulta == {}:
         cores.erro('Consulta nao encontrada!')
         return
     consulta['status'] = 'cancelada'
     cores.sucesso('Consulta cancelada!')
-
-
-def agenda_de_hoje():
-    # funcionalidade nova: so as consultas marcadas pra hoje
-    hoje = datetime.datetime.now().strftime('%d/%m/%Y')
-    print('Hoje e', hoje)
-    lista = []
-    for c in dados.consultas:
-        if c['data'] == hoje and c['status'] == 'marcada':
-            lista.append(c)
-    mostrar_lista(lista)
 
 
 def menu_agenda():
@@ -287,7 +296,6 @@ def menu_agenda():
         print('2 - Filtrar por dentista')
         print('3 - Filtrar por data')
         print('4 - Cancelar consulta de um paciente')
-        print('5 - Agenda de hoje')
         print('0 - Voltar')
         op = input('Escolha: ')
 
@@ -299,8 +307,6 @@ def menu_agenda():
             filtrar_por_data()
         elif op == '4':
             cancelar_qualquer()
-        elif op == '5':
-            agenda_de_hoje()
         elif op == '0':
             break
         else:

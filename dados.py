@@ -6,13 +6,13 @@ pacientes = {
     '14718635497': {'nome': 'grazi', 'senha': '123456', 'telefone': '83999990002', 'idade': '8', 'obs': ''}
 }
 
-# dentista: a chave e o ID
+# dentista: a chave e o ID (numero)
 dentistas = {
-    '1': {'nome': 'Ana Lima', 'cro': '12345', 'especialidade': 'ortodontia'},
-    '2': {'nome': 'Carlos Silva', 'cro': '67890', 'especialidade': 'implantodontia'},
-    '3': {'nome': 'Beatriz Costa', 'cro': '11223', 'especialidade': 'endodontia'},
-    '4': {'nome': 'Daniela Souza', 'cro': '33445', 'especialidade': 'clinica geral'},
-    '5': {'nome': 'Eduardo Lima', 'cro': '55667', 'especialidade': 'odontopediatria'}
+    1: {'nome': 'Ana Lima', 'cro': '12345', 'especialidade': 'ortodontia'},
+    2: {'nome': 'Carlos Silva', 'cro': '67890', 'especialidade': 'implantodontia'},
+    3: {'nome': 'Beatriz Costa', 'cro': '11223', 'especialidade': 'endodontia'},
+    4: {'nome': 'Daniela Souza', 'cro': '33445', 'especialidade': 'clinica geral'},
+    5: {'nome': 'Eduardo Lima', 'cro': '55667', 'especialidade': 'odontopediatria'}
 }
 
 # secretaria: a chave e o usuario
@@ -25,7 +25,7 @@ secretarias = {
 salas = {}
 
 # consultas: uma lista, cada consulta e um dicionario
-# exemplo: {'id': 1, 'cpf': '123...', 'dentista': '1', 'data': '20/12/2026', 'hora': '09:00', 'status': 'marcada'}
+# exemplo: {'id': 1, 'cpf': '12345678900', 'dentista': 1, 'data': '20/12/2026', 'hora': '09:00', 'status': 'marcada'}
 consultas = []
 
 esp = ['ortodontia', 'implantodontia', 'endodontia', 'clinica geral',
